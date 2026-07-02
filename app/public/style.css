@@ -544,3 +544,47 @@ html.ipp-sidebar-open .ipp-sidebar {
   opacity: 0.6;
   text-align: center;
 }
+
+/* ===== Page footer (shown only when an author is set) ===== */
+
+#page-footer {
+  display: flex;
+  justify-content: center;
+  padding: 5px var(--gutter) 30px;
+}
+
+#footer-content {
+  width: 100%;
+  max-width: 480px;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--color-fg) 12%, transparent);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: var(--color-fg);
+  opacity: 0.55;
+}
+
+.footer-title {
+  font-weight: 500;
+}
+
+.footer-sep {
+  margin: 0 8px;
+  opacity: 0.6;
+}
+
+.footer-author {
+  font-weight: 400;
+}
+
+@media (max-width: 640px) {
+  #page-footer {
+    padding: 24px var(--gutter) 32px;
+  }
+  #footer-content {
+    max-width: 320px;
+    font-size: 12px;
+  }
+}

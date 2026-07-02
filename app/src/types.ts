@@ -101,6 +101,14 @@ export interface SharedLink {
     description?: string;
     albumThumbnailAssetId?: string;
     assetCount?: number;
+    albumUsers?: {
+      user: {
+        id: string;
+        email: string;
+        name?: string;
+      };
+      role: string;
+    }[];
   }
   expiresAt: string | null;
   tagOverride?: TagOverride;
@@ -110,6 +118,7 @@ export interface TagOverride {
   title?: string;
   description?: string;
   color?: string;
+  author?: string;
 }
 
 export interface SharedLinkResult {

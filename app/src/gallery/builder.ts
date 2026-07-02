@@ -140,6 +140,7 @@ export async function gallery (res: Response, share: SharedLink, openItem?: numb
     showTitle: !!getConfigOption('ipp.gallery.showTitle', true),
     openItem,
     ogImageItem,
+    author: author(share),
     ogColor: share.tagOverride?.color,
     lightboxConfig: {
       // Show download button only if downloading is allowed AND configured.
@@ -171,4 +172,20 @@ export async function gallery (res: Response, share: SharedLink, openItem?: numb
  */
 function description (share: SharedLink) {
   return share?.tagOverride?.description || ''
+}
+
+function author (share: SharedLink) {
+  if (share?.tagOverride?.author) {
+    return share.tagOverride.author
+  }
+  if (share?.album?.albumUsers?.length) {
+    switch (share.album.albumUsers.length) {
+      case 1:
+        return share.album.albumUsers[0].user.name;
+      case 2:
+        return share.album.albumUsers.map(u => u.user.name).join(' & ');
+      default:
+        return share.album.albumUsers.map(u => u.user.name).join(', ');
+    }
+  }
 }

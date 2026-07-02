@@ -20,6 +20,7 @@ export interface GalleryProps {
   metadataConfig: MetadataConfig
   groupByDate: boolean
   metaBase?: string
+  author?: string
 }
 
 export function Gallery (props: GalleryProps) {
@@ -116,6 +117,15 @@ export function Gallery (props: GalleryProps) {
           dangerouslySetInnerHTML={{ __html: initJson }}
         />
         <script type="module" src={`/share/static/${ASSET_VERSION}/js/client/init.js`}></script>
+        {props.author && (
+          <footer id="page-footer">
+            <div id="footer-content">
+              <span class="footer-title">{props.title || 'Gallery'}</span>
+              <span class="footer-sep">|</span>
+              <span class="footer-author">{props.author}</span>
+            </div>
+          </footer>
+        )}
       </body>
     </html>
   )
