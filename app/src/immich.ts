@@ -7,6 +7,7 @@ import {
   KeyType,
   SharedLink,
   SharedLinkResult,
+  TagOverride,
   TimelineBucket,
   TimelineBucketAssets
 } from './types'
@@ -278,6 +279,7 @@ async function fetchShareByKey (key: string, password?: string, keyType: KeyType
             }
           }
           link.assets = albumAssets
+          link.tagOverride = parseDescription(link?.album?.description)
         }
 
         link.password = password
@@ -596,4 +598,42 @@ export function validateImageSize (size: unknown) {
  */
 export function getKeyTypeFromShare (shareType: string) {
   return shareType === 's' ? KeyType.slug : KeyType.key
+}
+
+/**
+ * Parse the description of a shared link to extract any tag overrides.
+ * Returns an object with the extracted values, or undefined if no overrides are found.
+ */
+export function parseDescription(description: string | undefined): TagOverride {
+  const result = {
+    color: undefined as string | undefined,
+    title: undefined as string | undefined,
+    description: undefined as string | undefined,
+  };
+
+  if (!description) return result;
+
+  // Tag patterns
+  const colorRe = /#ipp_color:(#[0-9A-Fa-f]{3,8})\b/;
+  const titleRe = /#ipp_title:"([^"]*)"/;
+  const descRe = /#ipp_desc:"([^"]*)"/;
+
+  const colorMatch = description.match(colorRe);
+  const titleMatch = description.match(titleRe);
+  const descMatch = description.match(descRe);
+
+  result.color = colorMatch?.[1];
+  result.title = titleMatch?.[1]?.trim();
+
+  if (descMatch) {
+    result.description = descMatch[1].trim();
+  } else {
+    let clean = description
+      .replace(colorRe, "")
+      .replace(titleRe, "");
+
+    result.description = clean.replace(/\s\s+/g, " ").trim();
+  }
+
+  return result;
 }

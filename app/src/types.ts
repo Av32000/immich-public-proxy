@@ -1,4 +1,4 @@
-import { Request } from 'express-serve-static-core'
+import { Request } from 'express-serve-static-core';
 
 export enum AssetType {
   image = 'IMAGE',
@@ -103,6 +103,13 @@ export interface SharedLink {
     assetCount?: number;
   }
   expiresAt: string | null;
+  tagOverride?: TagOverride;
+}
+
+export interface TagOverride {
+  title?: string;
+  description?: string;
+  color?: string;
 }
 
 export interface SharedLinkResult {

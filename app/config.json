@@ -2,32 +2,32 @@
   "ipp": {
     "responseHeaders": {
       "Cache-Control": "public, max-age=2592000",
-      "Access-Control-Allow-Origin":  "*"
+      "Access-Control-Allow-Origin": "*"
     },
     "maxDownloadQuality": "original",
-    "maxZoomQuality": "preview",
+    "maxZoomQuality": "fullsize",
     "downloadedFilename": 0,
-    "allowDownload": 0,
+    "allowDownload": 1,
     "downloadFromImmichConcurrencyLimit": 20,
     "allowSlugLinks": true,
-    "showHomePage": true,
+    "showHomePage": false,
     "showMetadata": {
       "description": {
         "caption": false,
         "sidebar": false
       },
       "exif": {
-        "dateTimeOriginal": false,
-        "fileName": false,
-        "dimensions": false,
-        "fileSize": false,
-        "make": false,
-        "model": false,
-        "lensModel": false,
-        "exposureTime": false,
-        "iso": false,
-        "fNumber": false,
-        "focalLength": false
+        "dateTimeOriginal": true,
+        "fileName": true,
+        "dimensions": true,
+        "fileSize": true,
+        "make": true,
+        "model": true,
+        "lensModel": true,
+        "exposureTime": true,
+        "iso": true,
+        "fNumber": true,
+        "focalLength": true
       },
       "location": {
         "city": false,
@@ -36,12 +36,12 @@
         "gps": false
       }
     },
-    "customInvalidResponse": false,
+    "customInvalidResponse": "https://av32000.dev",
     "gallery": {
       "singleImage": false,
       "singleItemAutoOpen": true,
       "showTitle": true,
-      "showDescription": false,
+      "showDescription": true,
       "groupByDate": false,
       "cacheTime": 300
     },
@@ -49,7 +49,10 @@
       "showArrows": true,
       "showDownload": true,
       "mobileArrows": false,
-      "autoPlayVideos": false
+      "autoPlayVideos": false,
+      "options": {
+        "wheelToZoom": true
+      }
     }
   }
 }

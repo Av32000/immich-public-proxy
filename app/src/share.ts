@@ -8,7 +8,7 @@ import { getConfigOption } from './config/access'
  * pipeline.
  */
 export function title (share: SharedLink): string {
-  return share.description || share?.album?.albumName || 'Gallery'
+  return share?.tagOverride?.title || share?.description || share?.album?.albumName || 'Gallery'
 }
 
 /**

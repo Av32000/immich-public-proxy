@@ -15,6 +15,7 @@ export interface GalleryProps {
   showTitle: boolean
   openItem?: number
   ogImageItem?: GalleryItem
+  ogColor?: string
   lightboxConfig: LightboxConfig
   metadataConfig: MetadataConfig
   groupByDate: boolean
@@ -50,6 +51,7 @@ export function Gallery (props: GalleryProps) {
         {props.description && <>
           <meta name="description" content={props.description}/>
           <meta property="og:description" content={props.description}/>
+          <meta property="og:color" content={props.ogColor}/>
           <meta property="twitter:description" content={props.description}/>
         </>}
         {firstItem && <>

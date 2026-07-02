@@ -140,6 +140,7 @@ export async function gallery (res: Response, share: SharedLink, openItem?: numb
     showTitle: !!getConfigOption('ipp.gallery.showTitle', true),
     openItem,
     ogImageItem,
+    ogColor: share.tagOverride?.color,
     lightboxConfig: {
       // Show download button only if downloading is allowed AND configured.
       showDownload: downloadAllowed && !!getConfigOption('ipp.lightbox.showDownload', true),
@@ -169,5 +170,5 @@ export async function gallery (res: Response, share: SharedLink, openItem?: numb
  * Get the Immich shared link description (album-level, not per-asset).
  */
 function description (share: SharedLink) {
-  return share?.album?.description || ''
+  return share?.tagOverride?.description || ''
 }
