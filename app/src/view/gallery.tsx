@@ -49,10 +49,13 @@ export function Gallery (props: GalleryProps) {
         <title>{props.title}</title>
         <meta property="og:title" content={props.title}/>
         <meta name="twitter:title" content={props.title}/>
+        {props.ogColor && <>
+            <meta property="og:color" content={props.ogColor} />
+            <meta name="theme-color" content={props.ogColor} />
+        </>}
         {props.description && <>
           <meta name="description" content={props.description}/>
           <meta property="og:description" content={props.description}/>
-          <meta property="og:color" content={props.ogColor}/>
           <meta property="twitter:description" content={props.description}/>
         </>}
         {firstItem && <>
