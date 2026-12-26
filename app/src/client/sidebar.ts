@@ -5,7 +5,7 @@
 // by the toolbar info button or the `i` key, persisted via localStorage.
 
 import { state, SIDEBAR_STORAGE_KEY } from './state.js'
-import { ICON_INFO, ICON_CLOSE, ICON_IMAGE, ICON_CALENDAR, ICON_CAMERA, ICON_IRIS, ICON_MAP } from './icons.js'
+import { ICON_INFO, ICON_CLOSE, ICON_IMAGE, ICON_CAMERA, ICON_IRIS, ICON_MAP } from './icons.js'
 import type { GalleryItem, GalleryExif } from '../shared/types.js'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -212,29 +212,18 @@ function renderDetailRows (exif: GalleryExif, item: GalleryItem): HTMLElement[] 
 }
 
 function renderDateRow (iso: string, timeZone?: string, localDateTime?: string): HTMLElement {
-  const row = makeRow(ICON_CALENDAR)
-  row.classList.add('ipp-sidebar-date')
-  const body = row.querySelector('.ipp-sidebar-row-body') as HTMLElement
+  const row = document.createElement('div')
+  row.className = 'ipp-sidebar-row ipp-sidebar-date'
   // Mirror Immich's DetailPanelDate: with a photo timezone, show the capture
   // instant in that zone (with its UTC offset); without one, show the
   // photographer's wall-clock (localDateTime) rather than converting the
   // instant into the viewer's timezone - keeping the sidebar consistent with
   // the date-group headers, which bucket by the same wall-clock.
-  const formatted = timeZone
+  row.textContent = timeZone
     ? formatDate(iso, timeZone)
     : localDateTime
       ? formatWallClock(localDateTime)
       : formatDate(iso)
-  const date = document.createElement('p')
-  date.className = 'ipp-sidebar-date-primary'
-  date.textContent = formatted.date
-  body.appendChild(date)
-  if (formatted.time) {
-    const time = document.createElement('p')
-    time.className = 'ipp-sidebar-date-secondary'
-    time.textContent = formatted.time
-    body.appendChild(time)
-  }
   return row
 }
 
@@ -388,20 +377,10 @@ function hasAnyLocationField (exif: GalleryExif): boolean {
 
 const DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
   year: 'numeric',
-  month: 'short',
-  day: 'numeric'
-}
-
-const TIME_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
-  weekday: 'short',
+  month: 'long',
+  day: 'numeric',
   hour: 'numeric',
-  minute: '2-digit',
-  second: '2-digit'
-}
-
-export interface FormattedDate {
-  date: string
-  time: string
+  minute: '2-digit'
 }
 
 /**
@@ -411,21 +390,18 @@ export interface FormattedDate {
  * `locales` follows the browser locale when undefined; tests pass 'en-US'
  * so assertions don't depend on the machine running them.
  */
-export function formatDate (iso: string, timeZone?: string, locales?: string): FormattedDate {
+export function formatDate (iso: string, timeZone?: string, locales?: string): string {
   const d = new Date(iso)
-  if (isNaN(d.getTime())) return { date: iso, time: '' }
+  if (isNaN(d.getTime())) return iso
 
   if (timeZone) {
     if (canFormat({ timeZone })) {
       // A zone Intl understands (IANA name or "+08:00" style). Show the UTC
       // offset too, on browsers that support rendering it.
-      const timeOptions = canFormat({ timeZone, timeZoneName: 'longOffset' })
-        ? { ...TIME_FORMAT_OPTIONS, timeZone, timeZoneName: 'longOffset' as const }
-        : { ...TIME_FORMAT_OPTIONS, timeZone }
-      return {
-        date: new Intl.DateTimeFormat(locales, { ...DATE_FORMAT_OPTIONS, timeZone }).format(d),
-        time: new Intl.DateTimeFormat(locales, timeOptions).format(d)
-      }
+      const options = canFormat({ timeZone, timeZoneName: 'longOffset' })
+        ? { ...DATE_FORMAT_OPTIONS, timeZone, timeZoneName: 'longOffset' as const }
+        : { ...DATE_FORMAT_OPTIONS, timeZone }
+      return new Intl.DateTimeFormat(locales, options).format(d)
     }
 
     // Fixed-offset values from Immich ("UTC+8") that Intl rejects: shift the
@@ -434,21 +410,15 @@ export function formatDate (iso: string, timeZone?: string, locales?: string): F
     const offsetMinutes = parseFixedOffset(timeZone)
     if (offsetMinutes != null) {
       const localWallClock = new Date(d.getTime() + offsetMinutes * 60_000)
-      return {
-        date: new Intl.DateTimeFormat(locales, { ...DATE_FORMAT_OPTIONS, timeZone: 'UTC' }).format(localWallClock),
-        time: new Intl.DateTimeFormat(locales, { ...TIME_FORMAT_OPTIONS, timeZone: 'UTC' }).format(localWallClock) +
-          ' ' + formatFixedOffset(offsetMinutes)
-      }
+      return new Intl.DateTimeFormat(locales, { ...DATE_FORMAT_OPTIONS, timeZone: 'UTC' }).format(localWallClock) +
+        ' ' + formatFixedOffset(offsetMinutes)
     }
   }
 
   try {
-    return {
-      date: new Intl.DateTimeFormat(locales, DATE_FORMAT_OPTIONS).format(d),
-      time: new Intl.DateTimeFormat(locales, TIME_FORMAT_OPTIONS).format(d)
-    }
+    return new Intl.DateTimeFormat(locales, DATE_FORMAT_OPTIONS).format(d)
   } catch {
-    return { date: iso, time: '' }
+    return iso
   }
 }
 
@@ -457,16 +427,13 @@ export function formatDate (iso: string, timeZone?: string, locales?: string): F
  * whose `Z` suffix is nominal) exactly as written, with no offset label -
  * every viewer sees what the camera clock showed.
  */
-export function formatWallClock (iso: string, locales?: string): FormattedDate {
+export function formatWallClock (iso: string, locales?: string): string {
   const d = new Date(iso)
-  if (isNaN(d.getTime())) return { date: iso, time: '' }
+  if (isNaN(d.getTime())) return iso
   try {
-    return {
-      date: new Intl.DateTimeFormat(locales, { ...DATE_FORMAT_OPTIONS, timeZone: 'UTC' }).format(d),
-      time: new Intl.DateTimeFormat(locales, { ...TIME_FORMAT_OPTIONS, timeZone: 'UTC' }).format(d)
-    }
+    return new Intl.DateTimeFormat(locales, { ...DATE_FORMAT_OPTIONS, timeZone: 'UTC' }).format(d)
   } catch {
-    return { date: iso, time: '' }
+    return iso
   }
 }
 
