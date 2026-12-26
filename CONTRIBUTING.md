@@ -31,7 +31,7 @@ Request flow for a typical share URL like `https://proxy.example.com/share/<key>
 The repo is an npm workspace with three packages: `shared/` is `@ipp/core`, the read-side code both apps share; `app/` is IPP itself; and `upload-app/` is the optional upload service, the only code that writes to Immich. Run `npm install` at the root; there is one lockfile.
 
 ```
-.github/workflows/        test.yaml lints, builds and tests every pull request and push to main; ci.yaml builds and pushes both Docker images on v* tags; docs.yaml deploys the docs site
+.gitea/workflows/         build.yaml lints, builds and tests every push to homelab-rework, then pushes the IPP image to the homelab registry
 package.json              Workspace root: scripts that delegate to the workspaces; no dependencies
 package-lock.json         The one lockfile for every workspace
 .eslintrc                 Lint config for every workspace
@@ -206,14 +206,7 @@ The root `README.md` is a front door only: pitch, demo, quick start and links. N
 
 ## Release process
 
-Releases are triggered by pushing a `v*` tag. The `.github/workflows/ci.yaml` workflow builds both multi-arch (`linux/amd64`, `linux/arm64`) images, `immich-public-proxy` and `immich-public-proxy-upload`, with the same version tags, pushes them to both GHCR and Docker Hub, and attaches a build-provenance attestation to each image in each registry.
-
-Maintainer workflow for a release:
-
-1. Run `npm run bump -- <version>` at the root. It sets the version in every workspace manifest and the lockfile.
-2. Commit, tag `v<version>` and push the tag. CI does the rest.
-
-Do not push tags as part of a PR; releases are cut by the maintainer.
+Every push to `homelab-rework` runs `.gitea/workflows/build.yaml`. Once lint, build and tests pass, it pushes `registry.homelab.local/immich-public-proxy`, tagged `<version>-<commit>` and `latest`. The version comes from `app/package.json`.
 
 ## Pull requests
 

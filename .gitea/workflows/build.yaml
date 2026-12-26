@@ -1,0 +1,75 @@
+name: Test, build and push the image
+
+on:
+  push:
+    branches: [homelab-rework]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-image
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run lint
+
+      - run: npm run build
+
+      # Not the root `npm test`: it also checks that app/config.json matches
+      # upstream's documented defaults, which this fork changes on purpose
+      - run: npm test --workspaces
+
+  image:
+    needs: [test]
+    runs-on: ubuntu-latest
+    env:
+      BUILDKIT_VERSION: v0.35.2    # keep in step with the homelab's buildkitd
+      BUILDKIT_SHA256: 4c4f173e211d644cc02b04f6af5701d570888edcc28509e2b2835fa1cff49b67
+      BUILDKIT_HOST: tcp://buildkitd.buildkit.svc.cluster.local:1234
+      REGISTRY: registry.homelab.local
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install buildctl
+        run: |
+          cd /tmp
+          curl -fsSLo buildkit.tar.gz "https://github.com/moby/buildkit/releases/download/$BUILDKIT_VERSION/buildkit-$BUILDKIT_VERSION.linux-amd64.tar.gz"
+          echo "$BUILDKIT_SHA256  buildkit.tar.gz" | sha256sum -c
+          tar xzf buildkit.tar.gz bin/buildctl
+
+      - name: Log in to the registry
+        env:
+          REGISTRY_CI_PASSWORD: ${{ secrets.REGISTRY_CI_PASSWORD }}
+        run: |
+          mkdir -p ~/.docker
+          printf '{"auths":{"%s":{"auth":"%s"}}}' "$REGISTRY" \
+            "$(printf 'ci:%s' "$REGISTRY_CI_PASSWORD" | base64 -w0)" > ~/.docker/config.json
+
+      # Each commit gets its own version, which also busts the browser cache of
+      # the static assets
+      - name: Build and push
+        run: |
+          set -eu
+          version="$(jq -r .version app/package.json)-$(git rev-parse --short=7 HEAD)"
+          image="$REGISTRY/immich-public-proxy"
+          /tmp/bin/buildctl build \
+            --progress plain \
+            --frontend dockerfile.v0 \
+            --local context=. \
+            --local dockerfile=. \
+            --opt "build-arg:PACKAGE_VERSION=$version" \
+            --output "type=image,\"name=$image:$version,$image:latest\",push=true"
+          echo "Pushed $image:$version"
