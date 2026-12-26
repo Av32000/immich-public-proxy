@@ -1,5 +1,5 @@
-import { Asset, AssetType, ImageSize } from '../types'
-import { getConfigOption } from '../config/access'
+import { Asset, AssetType, getConfigOption } from '@ipp/core'
+import { ImageSize } from '../types'
 
 /*
   Single source of truth for image-size policy: given a requested ImageSize
@@ -24,14 +24,12 @@ export interface ImageEndpoint {
  *   listed because Immich doesn't expose a distinct MIME type for them - they
  *   share `image/png` / `image/webp` with their static counterparts.
  *
- * Used by both the display path (lightbox preview URL) and the download path
- * (single-asset download + zip), so the lightbox shows the same bytes the
- * user gets when they hit "download".
+ * Used by display sizing and by downloads that Immich can serve from the
+ * original endpoint. IPP-forced video downloads have their own playback
+ * fallback in `resolveDownloadEndpoint`.
  */
 export function requiresOriginal (asset: Asset): boolean {
-  if (asset.type === AssetType.video) {
-    return true
-  } else if (asset.originalMimeType?.startsWith('video/')) {
+  if (isVideoAsset(asset)) {
     return true
   } else if (asset.originalMimeType === 'image/gif') {
     return true
@@ -39,11 +37,20 @@ export function requiresOriginal (asset: Asset): boolean {
   return false
 }
 
+/**
+ * Whether an asset is a video. Route handlers can coerce `type` from the URL,
+ * while detailed Immich asset responses identify video originals by MIME type;
+ * endpoint selection accepts either signal.
+ */
+export function isVideoAsset (asset: Asset): boolean {
+  return asset.type === AssetType.video || !!asset.originalMimeType?.startsWith('video/')
+}
+
 /*
   MIME types a browser can render directly, mirroring Immich's
   `isWebSupportedImage`. For these the `fullsize` tier resolves to the original
   bytes (`/original`); everything else (RAW/HEIF/TIFF/...) gets Immich's
-  converted full-size JPEG via `?size=fullsize`.
+  converted full-size image (JPEG or WebP) via `?size=fullsize`.
 */
 const WEB_DISPLAYABLE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
@@ -126,6 +133,20 @@ export function resolveImageEndpoint (requested: ImageSize, asset: Asset): Image
 }
 
 /**
+ * Resolve the endpoint for an IPP download. This is usually the same as an
+ * `original` image-size request. The exception is a video on a shared link
+ * whose Immich download permission is off: Immich refuses `/original` with
+ * `asset.download` access, while `/video/playback` can still serve the
+ * transcoded playback file that visitors are allowed to stream.
+ */
+export function resolveDownloadEndpoint (asset: Asset, immichAllowsOriginalDownload = true): ImageEndpoint {
+  if (!immichAllowsOriginalDownload && isVideoAsset(asset)) {
+    return { subpath: '/video/playback', attachment: true, servedSize: ImageSize.original }
+  }
+  return resolveImageEndpoint(ImageSize.original, asset)
+}
+
+/**
  * The one place that maps a (clamped) ImageSize onto a concrete Immich path,
  * and the only place that knows `fullsize` is per-asset.
  */
@@ -135,7 +156,7 @@ function endpointFor (size: ImageSize, asset: Asset, attachment: boolean): Image
       return { subpath: '/original', attachment, servedSize: ImageSize.original }
     case ImageSize.fullsize:
       // Web formats: fullsize is the original bytes, served from /original.
-      // Non-web (RAW/HEIF): Immich's converted full-size JPEG via ?size=fullsize
+      // Non-web (RAW/HEIF): Immich's converted full-size image via ?size=fullsize
       // (falls back to preview unless full-size generation is enabled in Immich).
       return isWebDisplayable(asset)
         ? { subpath: '/original', attachment, servedSize: ImageSize.original }

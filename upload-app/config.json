@@ -1,0 +1,21 @@
+{
+  "ipp": {
+    "allowSlugLinks": true,
+    "customInvalidResponse": false,
+    "trustProxy": false,
+    "unlockRateLimit": 50,
+    "upload": {
+      "maxFileSize": 500,
+      "chunkSize": 0,
+      "rateLimit": 60,
+      "byteBudget": 10240,
+      "filenamePrefix": "ipp_upload_",
+      "notice": "Uploaded photos may not appear in the gallery immediately.",
+      "askName": true,
+      "fieldSeparator": ",",
+      "notifyUrl": "",
+      "notifyHeaders": {},
+      "notifyTimeout": 10000
+    }
+  }
+}

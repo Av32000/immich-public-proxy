@@ -1,6 +1,5 @@
-import { Asset, ExifInfo } from '../types'
+import { Asset, AssetType, ExifInfo, getConfigOption } from '@ipp/core'
 import { GalleryExif } from '../shared/types'
-import { getConfigOption } from '../config/access'
 
 type Group = 'exif' | 'location'
 
@@ -26,23 +25,34 @@ function copy (key: keyof ExifInfo & keyof GalleryExif): FieldRule {
   }
 }
 
+/**
+ * Config paths of any `ipp.showMetadata.{exif,location}.enabled` key. IPP
+ * refuses to start while one is set: per-field flags are the only gate, and
+ * `true` flags beside such a key may not be meant for visitors.
+ */
+export function removedMetadataSwitches (): string[] {
+  return ['exif', 'location']
+    .map(group => 'ipp.showMetadata.' + group + '.enabled')
+    .filter(path => getConfigOption(path) !== undefined)
+}
+
+/** An asset's dimensions as displayed; Immich stores them orientation-corrected. */
+export function displayDimensions (asset: Asset): { width?: number, height?: number } {
+  if (asset.width && asset.height) return { width: asset.width, height: asset.height }
+  return {}
+}
+
 /*
   Fields whose config flag, ExifInfo key, and GalleryExif key are all the
-  same string. `copy` handles the whole if/copy dance for each. Fields
-  that need special handling (fileName, dimensions, fileSize, gps) appear
-  inline in the `*_RULES` arrays below.
+  same string, so `copy` handles them. Anything needing special handling is
+  written inline in the `*_RULES` arrays below.
 
   Adding a new metadata field: this rules table is the server-side source
-  of truth. Two other places carry parallel knowledge of the field set:
-    - `client/sidebar.ts` (renderRow specs decide where the field appears
-      in the info sidebar UI)
-    - `config/migrations.ts` LEGACY_* arrays (frozen v2.x field list used
-      by the `enabled -> per-field` shim; do NOT extend when adding new
-      fields - new fields should not retroactively appear for legacy
-      `enabled: true` users).
+  of truth. `client/sidebar.ts` carries parallel knowledge of the field set
+  (renderRow specs decide where the field appears in the info sidebar UI).
 */
 const EXIF_FIELDS = [
-  'dateTimeOriginal', 'make', 'model', 'lensModel',
+  'make', 'model', 'lensModel',
   'exposureTime', 'iso', 'fNumber', 'focalLength'
 ] as const
 
@@ -51,6 +61,16 @@ const LOCATION_FIELDS = ['city', 'state', 'country'] as const
 const EXIF_RULES: FieldRule[] = [
   ...EXIF_FIELDS.map(copy),
   {
+    flag: 'dateTimeOriginal',
+    emit: (out, info) => {
+      if (info.dateTimeOriginal) {
+        out.dateTimeOriginal = info.dateTimeOriginal
+        // Never expose the timezone independently of the opted-in date.
+        if (fieldFlag('exif', 'timeZone') && info.timeZone) out.timeZone = info.timeZone
+      }
+    }
+  },
+  {
     flag: 'fileName',
     emit: (out, _info, asset) => {
       if (asset.originalFileName) out.fileName = asset.originalFileName
@@ -58,10 +78,11 @@ const EXIF_RULES: FieldRule[] = [
   },
   {
     flag: 'dimensions',
-    emit: (out, info) => {
-      if (info.exifImageWidth && info.exifImageHeight) {
-        out.width = info.exifImageWidth
-        out.height = info.exifImageHeight
+    emit: (out, _info, asset) => {
+      const { width, height } = displayDimensions(asset)
+      if (width && height) {
+        out.width = width
+        out.height = height
       }
     }
   },
@@ -134,4 +155,15 @@ function applyRules (group: Group, out: GalleryExif, info: ExifInfo, asset: Asse
 
 function fieldFlag (group: Group, flag: string): boolean {
   return !!getConfigOption(`ipp.showMetadata.${group}.${flag}`, false)
+}
+
+/**
+ * Whether the lightbox should offer the 360 viewer for this asset: an image
+ * Immich classified as an equirectangular panorama, with `ipp.lightbox.panorama`
+ * on. Not gated by `showMetadata`: it exposes no EXIF, only which viewer to use.
+ */
+export function isPanorama (asset: Asset): boolean {
+  return !!getConfigOption('ipp.lightbox.panorama', true) &&
+    asset.type === AssetType.image &&
+    asset.exifInfo?.projectionType?.toUpperCase() === 'EQUIRECTANGULAR'
 }

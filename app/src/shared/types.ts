@@ -11,8 +11,12 @@
  * `.location.enableAll`) or the field's own per-field flag is true.
  * Strings are plain text (the client uses `textContent`, not `innerHTML`).
  */
+
+export type GroupByDateMode = 'month' | 'day'
+
 export interface GalleryExif {
   dateTimeOriginal?: string // ISO date string; client formats with Intl.DateTimeFormat
+  timeZone?: string
   fileName?: string
   width?: number
   height?: number
@@ -41,6 +45,12 @@ export interface GalleryItem {
   // Pre-stringified JSON describing the video source (used to build a <video>
   // element for video slides in the PhotoSwipe lightbox)
   videoData?: string
+  // Playback URL for a motion photo's clip, when the asset has one and
+  // ipp.motionPhotos is enabled. Drives the tile badge + lightbox toggle.
+  motionUrl?: string
+  // True for a 360 photo (equirectangular panorama): its lightbox slide shows
+  // the 360 view, which loads `fullUrl` when set, else `previewUrl`.
+  panorama?: boolean
   // Immich uses "description" but this is our caption
   description?: string
   downloadFilename: string
@@ -48,6 +58,9 @@ export interface GalleryItem {
   height?: number
   thumbhash?: string
   fileCreatedAt?: string
+  // Photographer's local wall-clock timestamp, used for date grouping. See
+  // Asset.localDateTime. Falls back to fileCreatedAt when absent.
+  localDateTime?: string
   exif?: GalleryExif
   // True for album "grid" items whose exif / description / real download
   // filename haven't been loaded yet. The client fetches them from the
@@ -65,6 +78,7 @@ export interface AssetMetadata {
   exif?: GalleryExif
   description?: string
   downloadFilename?: string
+  panorama?: boolean
 }
 
 export interface LightboxConfig {
@@ -90,14 +104,14 @@ export interface MetadataConfig {
 
 /**
  * Shape of the JSON init block embedded in `gallery.tsx` and consumed by
- * `client/init.ts`. The server writes it via `JSON.stringify`; the client
- * reads it via `readInitParams()`.
+ * `client/init.ts`. The server writes it via `jsonForInlineScript`; the
+ * client reads it via `readInitParams()`.
  */
 export interface InitParams {
   items?: GalleryItem[]
   openItem?: number
   lightboxConfig?: LightboxConfig
   metadataConfig?: MetadataConfig
-  groupByDate?: boolean
+  groupByDate?: GroupByDateMode | false
   metaBase?: string
 }

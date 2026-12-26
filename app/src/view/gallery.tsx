@@ -1,9 +1,8 @@
-import { AssetType } from '../types'
-import { ThemeScript } from './theme'
-import { GalleryItem, LightboxConfig, MetadataConfig } from '../shared/types'
+import { AssetType, jsonForInlineScript, ThemeScript } from '@ipp/core'
+import { GalleryItem, LightboxConfig, MetadataConfig, GroupByDateMode } from '../shared/types'
 import { ASSET_VERSION } from '../version'
 
-export type { GalleryItem, LightboxConfig, MetadataConfig }
+export type { GalleryItem, LightboxConfig, MetadataConfig, GroupByDateMode }
 
 export interface GalleryProps {
   items: GalleryItem[]
@@ -11,20 +10,28 @@ export interface GalleryProps {
   description: string
   publicBaseUrl: string
   path: string
-  showDownload: boolean
+  showDownloadZip: boolean
   showTitle: boolean
+  // Formatted "available until" date shown in the subtitle, or undefined when
+  // ipp.gallery.showExpiryDate is off or the share never expires.
+  expiryDate?: string
   openItem?: number
   ogImageItem?: GalleryItem
   ogColor?: string
   lightboxConfig: LightboxConfig
   metadataConfig: MetadataConfig
-  groupByDate: boolean
+  groupByDate: GroupByDateMode | false
   metaBase?: string
   author?: string
+  // The upload service's page for this share, when it accepts uploads
+  uploadLink?: string
+  // Set when the upload service is assumed rather than configured: the button
+  // stays hidden until the client finds this URL answering
+  uploadHealthcheck?: string
 }
 
 export function Gallery (props: GalleryProps) {
-  const initJson = JSON.stringify({
+  const initJson = jsonForInlineScript({
     items: props.items,
     openItem: props.openItem,
     lightboxConfig: props.lightboxConfig,
@@ -40,6 +47,9 @@ export function Gallery (props: GalleryProps) {
     ? (ogItem.type === AssetType.video ? ogItem.thumbnailUrl : ogItem.previewUrl)
     : ''
   const ogImageUrl = ogItem ? props.publicBaseUrl + ogImageAsset : ''
+  // The title block also carries the subtitle (item count + optional expiry),
+  // so it renders when a title is wanted OR there's an expiry date to show.
+  const showHeaderText = props.showTitle || !!props.expiryDate
 
   return (
     <html lang="en">
@@ -64,29 +74,43 @@ export function Gallery (props: GalleryProps) {
           <meta name="twitter:card" content="summary_large_image"/>
         </>}
         <link rel="icon" href="/share/static/favicon.ico" type="image/x-icon"/>
+        <link type="text/css" rel="stylesheet" href={`/share/static/${ASSET_VERSION}/theme.css`}/>
         <link type="text/css" rel="stylesheet" href={`/share/static/${ASSET_VERSION}/style.css`}/>
-        <link type="text/css" rel="stylesheet" href="/share/static/photoswipe/photoswipe.css"/>
+        <link type="text/css" rel="stylesheet" href={`/share/static/${ASSET_VERSION}/photoswipe/photoswipe.css`}/>
         <link type="text/css" rel="stylesheet" href={`/share/static/${ASSET_VERSION}/photoswipe-overrides.css`}/>
       </head>
       <body>
-        {(props.showTitle || props.showDownload) && (
-          <header id="header">
-            {props.showTitle && (
+        {(showHeaderText || props.showDownloadZip || props.uploadLink) && (
+          <header id="header" hidden={!showHeaderText && !props.showDownloadZip && !!props.uploadHealthcheck}>
+            {showHeaderText && (
               <div class="header-text">
-                <h1>{props.title || 'Gallery'}</h1>
+                {props.showTitle && <h1>{props.title || 'Gallery'}</h1>}
                 <p class="subtitle">
                   {props.items.length}{' '}
                   {props.items.length === 1 ? 'item' : 'items'}
+                  {props.expiryDate && (
+                    <>{' · available until '}{props.expiryDate}</>
+                  )}
                 </p>
               </div>
             )}
-            {props.showDownload && (
-              <a id="download-all" href={props.path + '/download'} title="Download all" aria-label="Download all">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="currentColor" d="M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z"/>
-                </svg>
-              </a>
-            )}
+            <div class="header-actions">
+              {props.uploadLink && (
+                <a id="upload-link" class="header-action" href={props.uploadLink} title="Add photos" aria-label="Add photos"
+                  hidden={!!props.uploadHealthcheck} data-healthcheck={props.uploadHealthcheck}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="currentColor" d="M7 19L12 14L13.88 15.88C13.33 16.79 13 17.86 13 19H7M10 10.5C10 9.67 9.33 9 8.5 9S7 9.67 7 10.5 7.67 12 8.5 12 10 11.33 10 10.5M13.09 20H6V4H13V9H18V13.09C18.33 13.04 18.66 13 19 13C19.34 13 19.67 13.04 20 13.09V8L14 2H6C4.89 2 4 2.9 4 4V20C4 21.11 4.89 22 6 22H13.81C13.46 21.39 13.21 20.72 13.09 20M18 15V18H15V20H18V23H20V20H23V18H20V15H18Z"/>
+                  </svg>
+                </a>
+              )}
+              {props.showDownloadZip && (
+                <a id="download-all" class="header-action" href={props.path + '/download'} title="Download all" aria-label="Download all">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="currentColor" d="M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z"/>
+                  </svg>
+                </a>
+              )}
+            </div>
           </header>
         )}
         {props.description && (
@@ -95,7 +119,7 @@ export function Gallery (props: GalleryProps) {
 {/* Container is intentionally empty - web.js's virtualisation manager
             populates it with only the tiles within the viewport buffer. */}
         <div id="gallery"></div>
-        {props.showDownload && (
+        {props.showDownloadZip && (
           <div id="select-toolbar" hidden>
             <button id="select-cancel" class="toolbar-btn" type="button" aria-label="Exit selection mode">
               <svg viewBox="0 0 24 24" aria-hidden="true">

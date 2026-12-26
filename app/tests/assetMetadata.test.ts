@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
+import { Asset, AssetType, KeyType, loadConfig, SharedLink } from '@ipp/core'
 import { buildAssetMetadata } from '../src/gallery/metadata'
-import { loadConfig } from '../src/config/loader'
-import { Asset, AssetType, KeyType, SharedLink } from '../src/types'
+import { removedMetadataSwitches } from '../src/gallery/exif'
 
 // buildAssetMetadata is the lazy-flow counterpart to the gallery builder's
 // per-item baking; it must apply the same showMetadata kill-switch and
@@ -22,6 +22,8 @@ const asset = (): Asset => ({
   originalMimeType: 'image/heic',
   exifInfo: {
     description: 'A nice photo',
+    dateTimeOriginal: '2025-10-18T06:28:54.000Z',
+    timeZone: 'Asia/Singapore',
     make: 'Canon',
     model: 'EOS R5',
     city: 'Paris',
@@ -55,6 +57,44 @@ describe('buildAssetMetadata', () => {
     expect(meta.exif?.city).toBeUndefined()
   })
 
+  it('reports the asset-level dimensions', () => {
+    setConfig({ ipp: { showMetadata: { exif: { dimensions: true } } } })
+    const photo = asset()
+    photo.width = 3000
+    photo.height = 4000
+
+    expect(buildAssetMetadata(photo, share()).exif).toMatchObject({
+      width: 3000,
+      height: 4000
+    })
+  })
+
+  it('finds the removed metadata master switches, whatever their value', () => {
+    setConfig({ ipp: { showMetadata: { exif: { enabled: false, gps: true }, location: { enabled: true } } } })
+    expect(removedMetadataSwitches()).toEqual(['ipp.showMetadata.exif.enabled', 'ipp.showMetadata.location.enabled'])
+
+    setConfig({ ipp: { showMetadata: { exif: { make: true } } } })
+    expect(removedMetadataSwitches()).toEqual([])
+  })
+
+  it('omits dimensions when Immich has no asset-level width / height', () => {
+    setConfig({ ipp: { showMetadata: { exif: { dimensions: true } } } })
+    expect(buildAssetMetadata(asset(), share()).exif?.width).toBeUndefined()
+  })
+
+  it('returns the photo timezone only when both date and timezone are enabled', () => {
+    setConfig({ ipp: { showMetadata: { exif: { dateTimeOriginal: true, timeZone: true } } } })
+    const meta = buildAssetMetadata(asset(), share())
+    expect(meta.exif?.dateTimeOriginal).toBe('2025-10-18T06:28:54.000Z')
+    expect(meta.exif?.timeZone).toBe('Asia/Singapore')
+
+    setConfig({ ipp: { showMetadata: { exif: { dateTimeOriginal: true } } } })
+    expect(buildAssetMetadata(asset(), share()).exif?.timeZone).toBeUndefined()
+
+    setConfig({ ipp: { showMetadata: { exif: { timeZone: true } } } })
+    expect(buildAssetMetadata(asset(), share()).exif).toBeUndefined()
+  })
+
   it('returns description when a description surface is enabled', () => {
     setConfig({ ipp: { showMetadata: { description: { sidebar: true } } } })
     const meta = buildAssetMetadata(asset(), share())
@@ -72,7 +112,7 @@ describe('buildAssetMetadata', () => {
   })
 
   it('always returns a download filename', () => {
-    setConfig({})
+    setConfig({ ipp: { downloadedFilename: 0 } })
     const meta = buildAssetMetadata(asset(), share())
     // HEIC original served as preview JPEG when downloadOriginalPhoto defaults on
     expect(meta.downloadFilename).toMatch(/IMG_1234/)
